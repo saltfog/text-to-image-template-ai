@@ -45,8 +45,8 @@ a { display: inline-block; margin-bottom: 16px; color: #a9d5ff; }
  value="${escapeHtml(prompt)}" placeholder="Describe the image you want">
 <button type="submit">Generate image</button>
 </form>
-<a href="${escapeHtml(imageUrl)}">Open full-resolution PNG (2048 × 2048)</a>
-<img src="${escapeHtml(imageUrl)}" width="2048" height="2048" alt="AI-generated image">
+<a href="${escapeHtml(imageUrl)}">Open full-resolution PNG</a>
+<img src="${escapeHtml(imageUrl)}" width="1024" height="1024" alt="AI-generated image">
 </main>
 </body>
 </html>`, {
@@ -57,19 +57,24 @@ a { display: inline-block; margin-bottom: 16px; color: #a9d5ff; }
 			});
 		}
 
-		const inputs = {
-			prompt,
-			width: 2048,
-			height: 2048,
-		} satisfies AiTextToImageInput;
-
 		const response =
-			await env.AI.run<"@cf/stabilityai/stable-diffusion-xl-base-1.0">(
-				"@cf/stabilityai/stable-diffusion-xl-base-1.0",
-				inputs,
+			await env.AI.run<"@cf/black-forest-labs/flux-1-schnell">(
+				"@cf/black-forest-labs/flux-1-schnell",
+				{ prompt, steps: 4 },
 			);
 
-		return new Response(response, {
+		if (!response.image) {
+			return new Response("The AI model did not return an image.", { status: 502 });
+		}
+
+		const base64 = response.image.replace(/^data:image\/[^;]+;base64,/, "");
+		const binary = atob(base64);
+		const bytes = new Uint8Array(binary.length);
+		for (let i = 0; i < binary.length; i++) {
+			bytes[i] = binary.charCodeAt(i);
+		}
+
+		return new Response(bytes, {
 			headers: {
 				"content-type": "image/png",
 				"vary": "Accept",
